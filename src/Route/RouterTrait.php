@@ -62,12 +62,24 @@ trait RouterTrait
      * @param string $method
      * @param string $route
      * @param string|callable $handler
-     * @param null|string
+     * @param null|string $name
+     * @param null|string $acesso Política declarada (sessao | proprio); null = regra normal do menu
+     * @param null|string $motivo Porquê; obrigatório (>= 15 caracteres) quando há $acesso
      */
-    protected function addRoute(string $method, string $route, $handler, ?string $name = null): void
+    protected function addRoute(string $method, string $route, $handler, ?string $name = null, ?string $acesso = null, ?string $motivo = null): void
     {
+        if ($acesso !== null && !in_array($acesso, ["sessao", "proprio"], true)) {
+            throw new \InvalidArgumentException("Route '{$route}': acesso '{$acesso}' inválido (sessao | proprio)");
+        }
+        if ($acesso !== null && mb_strlen(trim((string) $motivo)) < 15) {
+            throw new \InvalidArgumentException("Route '{$route}': acesso '{$acesso}' exige um motivo que explique a decisão");
+        }
+        if ($acesso === null && $motivo !== null) {
+            throw new \InvalidArgumentException("Route '{$route}': motivo sem acesso");
+        }
+
         if ($route == "/") {
-            $this->addRoute($method, "", $handler, $name);
+            $this->addRoute($method, "", $handler, $name, $acesso, $motivo);
         }
 
         $this->formSpoofing();
@@ -88,7 +100,7 @@ trait RouterTrait
         $namespace = $this->namespace;
         $middleware = $this->middleware;
         $tenant = ($this->tenant !== "");
-        $router = function () use ($method, $handler, $data, $route, $name, $namespace, $middleware, $paramKeys, $tenant, $tenantCount) {
+        $router = function () use ($method, $handler, $data, $route, $name, $namespace, $middleware, $paramKeys, $tenant, $tenantCount, $acesso, $motivo) {
             return [
                 "route" => $route,
                 "name" => $name,
@@ -100,7 +112,9 @@ trait RouterTrait
                 "paramKeys" => $paramKeys,
                 "static" => count($paramKeys) === $tenantCount,
                 "tenant" => $tenant,
-                "tenantCount" => $tenantCount
+                "tenantCount" => $tenantCount,
+                "acesso" => $acesso,
+                "motivo" => $motivo
             ];
         };
 
